@@ -77,7 +77,7 @@ async function readGemini(key: string, imageBase64: string, mediaType: string): 
           body: JSON.stringify(body),
         });
       } catch {
-        throw fail('Could not reach Google Gemini. Check the internet connection.', 502);
+        throw fail('Could not reach Google Gemini. Check the internet connection.', 0); // 0 = connection lost: PhotoPanel retries
       }
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -122,7 +122,7 @@ async function readClaude(key: string, imageBase64: string, mediaType: string): 
       }),
     });
   } catch {
-    throw fail('Could not reach Claude. Check the internet connection.', 502);
+    throw fail('Could not reach Claude. Check the internet connection.', 0);
   }
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}));

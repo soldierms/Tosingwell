@@ -168,12 +168,19 @@ export function PhotoPanel({ canAppend, onRead, incoming }: Props) {
       const p = getProvider();
       return readInBrowser(p, getKey(p), img.base64, img.mediaType);
     }
-    const res = await fetch('/api/read-score', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ image: img.base64, mediaType: img.mediaType }),
-    });
-    const body = await res.json().catch(() => ({ error: 'The server did not answer properly.' }));
+    let res: Response;
+    try {
+      res = await fetch('/api/read-score', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ image: img.base64, mediaType: img.mediaType }),
+      });
+    } catch {
+      throw Object.assign(new Error('Could not reach the photo-reading server. Is `npm run dev` still running?'), { status: 0 });
+    }
+    const body = await res.json().catch(() => undefined);
+    // No proper answer (the connection to the server was cut mid-reading): treated like a lost connection, retried.
+    if (!body) throw Object.assign(new Error('The photo-reading server did not answer properly (the connection was cut).'), { status: 0 });
     if (!res.ok) throw Object.assign(new Error(body.error ?? `Error ${res.status}`), { status: res.status });
     return body as ReadResponse;
   };
@@ -183,6 +190,15 @@ export function PhotoPanel({ canAppend, onRead, incoming }: Props) {
     new Promise<void>((resolve) => {
       setWaitUntil(Date.now() + ms);
       setTimeout(() => { setWaitUntil(undefined); resolve(); }, ms);
+    });
+
+  /** Resolves when the browser is back online (or after 10 minutes, so a missed event can't hang the reading). */
+  const waitForOnline = () =>
+    new Promise<void>((resolve) => {
+      if (navigator.onLine) return resolve();
+      const done = () => { window.removeEventListener('online', done); clearTimeout(t); resolve(); };
+      const t = setTimeout(done, 600_000);
+      window.addEventListener('online', done);
     });
 
   /** Two pieces are read at the same time, except by Audiveris (a heavy program on this computer). */
@@ -201,6 +217,18 @@ export function PhotoPanel({ canAppend, onRead, incoming }: Props) {
         if (st === 429 && /minute/i.test(msg) && attempt < 3) {
           setLast(`Free reading limit for this minute reached (page ${k + 1}). Waiting a minute, then carrying on…`);
           await sleepUntil(65_000);
+          continue;
+        }
+        // Connection lost (Wi-Fi drop, computer asleep, a long request cut off): wait for the internet to come
+        // back, then try again by itself, up to 3 times — a 28-part PDF should not stop for one blip.
+        if (st === 0 && attempt < 3) {
+          if (!navigator.onLine) {
+            setLast(`The internet connection dropped (page ${k + 1}). Waiting for it to come back, then carrying on by itself…`);
+            await waitForOnline();
+            if (stopRef.current) return undefined;
+          }
+          setLast(`Lost the connection to the reader (page ${k + 1}). Trying again in 20 seconds (try ${attempt + 2} of 4)… You can leave this page open.`);
+          await sleepUntil(20_000);
           continue;
         }
         // Google busy (503): wait two minutes and try again by itself, up to 3 times.
