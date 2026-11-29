@@ -61,6 +61,25 @@ describe('cutting pictures into pages and halves', () => {
     expect(all.every((c) => between(c, spans))).toBe(true);
   });
 
+  it('cuts in the middle of the music when the song fills only part of the page (Ka Kyerɛ Yesu)', () => {
+    // Like kakyre.pdf: title, 4 lines of music in the top 3/4 of the page, extra space before the 4th line
+    // (a repeat), then blank paper. Gaps measured on the real page: 25.9–28.1%, 45.0–47.4%, 62.2–66.0%.
+    const [w, h] = [600, 776]; // the size the app looks at (a Letter page)
+    const g = new Uint8Array(w * h).fill(250);
+    const systems: [number, number][] = [[77, 201], [223, 349], [368, 483], [516, 648]];
+    for (let x = 200; x < 400; x++) for (let y = 30; y < 40; y++) g[y * w + x] = 20; // title
+    for (const [s, [y0, y1]] of systems.entries()) {
+      for (const staff of [y0, y1 - 20]) for (let l = 0; l < 5; l++) for (let x = 20; x < w - 20; x++) g[(staff + l * 5) * w + x] = 20;
+      // The brace joining the staves (a little to the side on each line, as printed; no column dark >60% of the page).
+      for (let y = y0; y < y1; y++) for (let x = 4 + s * 3; x < 10 + s * 3; x++) g[y * w + x] = 20;
+      for (let x = 40; x < w - 40; x += 9) g[(y0 + 35) * w + x] = 20;
+    }
+    const cuts = planCuts(g, w, h, true);
+    expect(cuts).toHaveLength(1);
+    expect(cuts[0]).toBeGreaterThan(systems[1][1]); // after the 2nd line of music…
+    expect(cuts[0]).toBeLessThan(systems[2][0]); // …and before the 3rd: two lines in each half
+  });
+
   it('does not cut a photo with no clean blank strips', () => {
     const { g } = page(420, 4, { noise: true });
     expect(planCuts(g, W, 420, true)).toEqual([]);

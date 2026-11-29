@@ -74,22 +74,28 @@ export function findCuts(grey: Grey, w: number, h: number, n: number): number[] 
     runs.push({ from, to: y, band: band.length ? Math.round((band[0] + band[band.length - 1]) / 2) : undefined });
   }
 
-  const piece = h / n;
+  // Aim at the middle of the MUSIC, not of the paper: a song that fills only the top two-thirds of a page
+  // (blank paper below) must still be cut between its 2nd and 3rd lines, not near the end.
+  const edgeTop = runs.find((r) => r.from <= 0 && r.band === undefined);
+  const edgeBottom = runs.find((r) => r.to >= h && r.band === undefined);
+  const top = edgeTop?.to ?? 0;
+  const bottom = edgeBottom?.from ?? h;
+  const piece = Math.max(1, bottom - top) / n;
   const minRun = Math.max(3, Math.round(h * 0.006));
   const cuts: number[] = [];
   for (let k = 1; k < n; k++) {
-    const want = k * piece;
-    let best: { at: number; score: number } | undefined;
-    for (const r of runs) {
-      // Ignore blank edges at the top/bottom of the picture.
-      if (r.from <= 0 || r.to >= h) continue;
-      const len = r.to - r.from;
-      const at = r.band ?? Math.round((r.from + r.to) / 2);
-      if (len < minRun || Math.abs(at - want) > piece * 0.3) continue;
-      // Longest strip wins (gaps between systems are wider than gaps inside one); a page band beats all.
-      const score = (r.band !== undefined ? 1000 : 0) + len - Math.abs(at - want) / piece;
-      if (!best || score > best.score) best = { at, score };
-    }
+    const want = top + k * piece;
+    const near = runs
+      .filter((r) => r.from > 0 && r.to < h) // not the blank edges at the top/bottom of the picture
+      .map((r) => ({ len: r.to - r.from, at: r.band ?? Math.round((r.from + r.to) / 2), band: r.band !== undefined }))
+      .filter((r) => r.len >= minRun && Math.abs(r.at - want) <= piece * 0.3);
+    // A page band (gap between screenshotted pages) beats everything. Otherwise only strips nearly as wide as
+    // the widest count (gaps between lines of music are wider than gaps inside one), and the one closest to
+    // the middle wins — the widest gap is often just extra space before a repeat, far from the middle.
+    const bands = near.filter((r) => r.band);
+    const widest = Math.max(0, ...near.map((r) => r.len));
+    const pool = bands.length ? bands : near.filter((r) => r.len >= widest * 0.6);
+    const best = pool.sort((a, b) => Math.abs(a.at - want) - Math.abs(b.at - want))[0];
     if (best && (!cuts.length || best.at - cuts[cuts.length - 1] > piece * 0.4)) cuts.push(best.at);
   }
   return cuts;
