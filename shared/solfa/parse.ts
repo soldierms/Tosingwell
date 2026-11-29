@@ -167,6 +167,9 @@ export function parsePulse(raw: string): PulseResult {
       Object.assign(el.marks, marks);
       if (unknown.length) errors.push(`Unknown mark(s): ${unknown.join(', ')}`);
       i = end + 1;
+      // Older photo readings put the mark BEFORE the octave marks ("t{conf=0.75}, :d"): still read them as the
+      // note's octave. readOctave keeps a comma that is followed by another note as the pulse divider ("d{…},r").
+      if (el.kind === 'note' && /^['’¹²³₁₂₃,]/.test(text.slice(i))) el.octave = (el.octave ?? 0) + readOctave();
       skipSpace();
     }
     els.push(el);

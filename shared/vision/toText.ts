@@ -75,9 +75,28 @@ function solfaBar(bar: ReadingBar): string {
   if (!body) body = '{conf=0}'; // nothing readable: an empty, flagged bar
   else if (bar.confidence < LOW && !body.includes('conf=')) {
     // Whole-bar doubt: mark the first note so it shows as uncertain.
-    body = body.replace(/^([^:!.,\s]+)/, `$1{conf=${Math.round(clamp01(bar.confidence) * 100) / 100}}`);
+    body = markFirstSolfaNote(body, `{conf=${Math.round(clamp01(bar.confidence) * 100) / 100}}`);
   }
   return [...start, body, ...end].join(' ');
+}
+
+const OCTAVE_MARKS = "'’¹²₁₂,";
+
+/**
+ * Puts a {…} mark right after the first sol-fa note, AFTER its octave marks: "t," → "t,{conf=0.6}" (not
+ * "t{conf=0.6},", which breaks the note). In "s,,r" the last comma divides two notes in one pulse, so the mark
+ * goes before it: "s,{…},r". A bar starting with a rest or hold is left alone.
+ */
+export function markFirstSolfaNote(body: string, mark: string): string {
+  const m = new RegExp(`^([^:!.,\\s${OCTAVE_MARKS}{-]+)([${OCTAVE_MARKS}]*)`).exec(body);
+  if (!m || !/[a-z]/i.test(m[1])) return body;
+  let octave = m[2];
+  let rest = body.slice(m[0].length);
+  if (octave.endsWith(',') && /^[a-z]/i.test(rest)) {
+    octave = octave.slice(0, -1);
+    rest = ',' + rest;
+  }
+  return m[1] + octave + mark + rest;
 }
 
 function barline(bar: ReadingBar, next: ReadingBar | undefined): string {
