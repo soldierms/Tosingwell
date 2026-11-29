@@ -7,6 +7,7 @@
 
 import { SCORE_READING_SCHEMA, type ScoreReading } from '../shared/vision/schema';
 import { ReadError, SYSTEM_PROMPT, type ReadResult } from './read';
+import { ReadingFormatError, readingFromText } from '../shared/vision/normalize';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 /** Used when the main model stays busy (another model on Google's free tier). */
@@ -132,10 +133,9 @@ async function readOnce(key: string, imageBase64: string, mediaType: string, mod
 
   let reading: ScoreReading;
   try {
-    reading = JSON.parse(text) as ScoreReading;
-    if (!Array.isArray(reading.parts)) throw new Error('missing parts');
-  } catch {
-    throw new ReadError('The reading came back incomplete. Please try again.', 502);
+    reading = readingFromText(text);
+  } catch (e) {
+    throw new ReadError(e instanceof ReadingFormatError ? e.message : 'The reading came back incomplete. Please try again.', 502);
   }
 
   const u = data.usageMetadata ?? {};

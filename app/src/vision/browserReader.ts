@@ -4,6 +4,7 @@
 
 import { SCORE_READING_SCHEMA, type ScoreReading } from '../../../shared/vision/schema';
 import { SYSTEM_PROMPT } from '../../../shared/vision/prompt';
+import { READING_JSON_INSTRUCTIONS, ReadingFormatError, readingFromText } from '../../../shared/vision/normalize';
 
 export type BrowserProvider = 'gemini' | 'claude';
 export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash'];
@@ -38,13 +39,12 @@ export interface BrowserReadResult {
 const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The reader's reply → a checked reading (see shared/vision/normalize.ts). */
 function parseReading(text: string): ScoreReading {
   try {
-    const r = JSON.parse(text) as ScoreReading;
-    if (!Array.isArray(r.parts)) throw new Error('no parts');
-    return r;
-  } catch {
-    throw fail('The reading came back incomplete. Please try again.', 502);
+    return readingFromText(text);
+  } catch (e) {
+    throw fail(e instanceof ReadingFormatError ? e.message : 'The reading came back incomplete. Please try again.', 502);
   }
 }
 
@@ -111,13 +111,19 @@ async function readClaude(key: string, imageBase64: string, mediaType: string): 
         'x-api-key': key,
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
+        // Re-run on another model automatically if a safety filter wrongly declines the request.
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
         max_tokens: 64000,
         stream: true,
-        output_config: { effort: 'high', format: { type: 'json_schema', schema: SCORE_READING_SCHEMA } },
-        system: SYSTEM_PROMPT,
+        fallbacks: 'default',
+        // No output_config.format: the API can't compile SCORE_READING_SCHEMA into a grammar ("compiled grammar is
+        // too large"), so the schema goes in the instructions and readingFromText checks the answer.
+        output_config: { effort: 'high' },
+        // Same instructions for every page: cached, so later pages of a PDF cost less.
+        system: [{ type: 'text', text: SYSTEM_PROMPT + READING_JSON_INSTRUCTIONS, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } }, { type: 'text', text: 'Transcribe this page of music.' }] }],
       }),
     });

@@ -148,8 +148,12 @@ How it works:
   but still documented), `mediaResolution: MEDIA_RESOLUTION_HIGH`, `thinkingConfig.thinkingLevel: HIGH`,
   default model `gemini-3.8-flash` (free tier per Google's pricing page, 2026-10). Free tier: Google uses the
   content to improve its products — shown in the UI and README. Not yet tested with a real key.
-- `server/read.ts`: `claude-opus-5-5` by default, streaming, `output_config.effort: "high"`, structured output
-  (`json_schema` = `SCORE_READING_SCHEMA`), `fallbacks: "default"` + beta `server-side-fallback-2026-07-01`.
+- `server/read.ts`: `claude-opus-5-5` by default, streaming, `output_config.effort: "high"`, `fallbacks: "default"` + beta
+  `server-side-fallback-2026-07-01`. NO structured output: since 2026-11-29 the API rejects `SCORE_READING_SCHEMA` as a
+  `json_schema` format ("The compiled grammar is too large"), so the schema goes in the system prompt
+  (`READING_JSON_INSTRUCTIONS`, cached with `cache_control`) and every reader's reply (Claude and Gemini, server and
+  browser) goes through `readingFromText` (`shared/vision/normalize.ts`): tolerant JSON extraction, defaults for missing
+  fields, and a bar with any note it can't understand becomes an empty unreadable bar (never guessed).
   Handles refusal / max_tokens / typed API errors; returns usage and cost ($4/$20 Opus 5.5, $2/$10 Sonnet 5.5 per MTok).
 - Claude reports what is PRINTED (written pitch + printed accidental + length; or sol-fa text per bar); the app
   applies key signatures/accidentals (`shared/vision/toText.ts` → staff/sol-fa text → normal parsers).

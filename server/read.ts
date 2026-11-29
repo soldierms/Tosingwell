@@ -1,9 +1,11 @@
-// Sends one photo of a score to Claude and gets back a ScoreReading (JSON that
-// must match SCORE_READING_SCHEMA). Runs only on the server, so the API key
+// Sends one photo of a score to Claude and gets back a ScoreReading. The schema goes in the instructions and
+// the answer is checked by readingFromText (the API can no longer compile SCORE_READING_SCHEMA into a
+// structured-outputs grammar: "The compiled grammar is too large"). Runs only on the server, so the API key
 // never reaches the browser.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { SCORE_READING_SCHEMA, type ScoreReading } from '../shared/vision/schema';
+import type { ScoreReading } from '../shared/vision/schema';
+import { READING_JSON_INSTRUCTIONS, ReadingFormatError, readingFromText } from '../shared/vision/normalize';
 
 /** Prices per million tokens (USD), for the cost shown after each reading. */
 const PRICES: Record<string, { input: number; output: number }> = {
@@ -38,11 +40,9 @@ export async function readScore(imageBase64: string, mediaType: 'image/jpeg' | '
       // Re-run on another model automatically if a safety filter wrongly declines the request.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: {
-        effort: 'high',
-        format: { type: 'json_schema', schema: SCORE_READING_SCHEMA as Record<string, unknown> },
-      },
-      system: SYSTEM_PROMPT,
+      output_config: { effort: 'high' },
+      // Same instructions for every page: cached, so later pages of a PDF cost less.
+      system: [{ type: 'text', text: SYSTEM_PROMPT + READING_JSON_INSTRUCTIONS, cache_control: { type: 'ephemeral' } }],
       messages: [
         {
           role: 'user',
@@ -68,9 +68,9 @@ export async function readScore(imageBase64: string, mediaType: 'image/jpeg' | '
   const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   let reading: ScoreReading;
   try {
-    reading = JSON.parse(text) as ScoreReading;
-  } catch {
-    throw new ReadError('The reading came back incomplete. Please try again.', 502);
+    reading = readingFromText(text);
+  } catch (e) {
+    throw new ReadError(e instanceof ReadingFormatError ? e.message : 'The reading came back incomplete. Please try again.', 502);
   }
 
   const price = PRICES[message.model] ?? PRICES[model];
