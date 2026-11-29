@@ -5,7 +5,7 @@ import { barBodyText, writeSolfa, writeSolfaParts } from '../../shared/solfa/wri
 import { writeStaffText } from '../../shared/staff/write';
 import { analyzeScore } from '../../shared/analysis/checks';
 import { summarize } from '../../shared/analysis/summary';
-import { unreliableReading } from '../../shared/analysis/reliability';
+import { fromReading, unreliableReading } from '../../shared/analysis/reliability';
 import { EXAMPLES } from './examples';
 import { StaffView } from './components/StaffView';
 import { SolfaView } from './components/SolfaView';
@@ -95,8 +95,8 @@ export function App() {
     const solfa = writeSolfa(score);
     const staff = writeStaffText(score);
     const flags = [...readingNotes, ...score.flags, ...checks, ...solfa.flags, ...staff.flags];
-    // After a photo reading: one clear warning when the reading is too broken to trust.
-    const unreliable = photoPages.length ? unreliableReading(score, flags) : undefined;
+    // After a photo reading (this visit, or one restored after a reload): one clear warning when it is too broken to trust.
+    const unreliable = photoPages.length || fromReading(score) ? unreliableReading(score, flags) : undefined;
     if (unreliable) flags.unshift(unreliable);
     const flaggedBars = new Set(flags.filter((f) => f.level === 'error' && f.measure !== undefined).map((f) => f.measure!));
     return { score, flags, flaggedBars, solfaText: solfa.text, staffText: staff.text, summary: summarize(score, flags) };

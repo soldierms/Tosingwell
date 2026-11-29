@@ -83,7 +83,7 @@ bar length vs time signature (pickup and matching last bar allowed) · bar count
 ranges (S C4–A5, A F3–D5, T C3–A4, B E2–E4) · accidentals (chromatic notes listed; low-confidence chromatic
 notes warned) · ties to different notes · repeats/endings/D.C./D.S./Coda/Fine consistency · low confidence
 (< 0.8) · unbalanced slurs. Parsers flag anything unreadable; **never invent notes to fill a gap**.
-After a photo reading (App `photoPages` non-empty), `shared/analysis/reliability.ts` adds one headline error when
+After a photo reading (App `photoPages` non-empty, or any note with a {conf<1} mark — `fromReading`, so it also shows for a reading restored after a reload), `shared/analysis/reliability.ts` adds one headline error when
 ≥25% of part-bars have the wrong number of beats ("This reading looks unreliable…", red box at the top of Checks).
 Added 2026-11-29 after free Gemini read Ka Kyerɛ Yesu with eighths as quarters, wrong pitches and every note at 0.95.
 

@@ -4,6 +4,13 @@
 
 import type { Flag, Score } from '../model/types';
 
+/**
+ * Did this score come from a photo reading? Readers mark notes they are not fully sure of ({conf=…} in the
+ * text), so those marks show it even after a reload, when the photos themselves are gone.
+ */
+export const fromReading = (score: Score) =>
+  score.parts.some((p) => p.measures.some((m) => m.events.some((e) => e.confidence !== undefined && e.confidence < 1)));
+
 /** Share of bars with the wrong number of beats from which a reading counts as unreliable. */
 export const UNRELIABLE_SHARE = 0.25;
 

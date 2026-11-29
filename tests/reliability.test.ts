@@ -1,6 +1,6 @@
 // The "this reading looks unreliable" warning after a photo reading.
 import { describe, expect, it } from 'vitest';
-import { unreliableReading } from '../shared/analysis/reliability';
+import { fromReading, unreliableReading } from '../shared/analysis/reliability';
 import { analyzeScore } from '../shared/analysis/checks';
 import { parseStaffText } from '../shared/staff/parse';
 import { fixture } from './helpers';
@@ -28,6 +28,14 @@ describe('unreliable photo readings', () => {
     expect(f?.code).toBe('unreliable-reading');
     expect(f?.message).toMatch(/12 of 16 bars \(75%\) have the wrong number of beats/);
     expect(f?.message).toMatch(/Audiveris|Claude/);
+  });
+
+  it('knows a restored reading came from a photo by its {conf=…} marks', () => {
+    const restored = BAD_READING.replace(/(\| |\s)([A-G][#bn]?\d[whqest]\.?|re)(?= |\s)/g, '$1$2{conf=0.95}');
+    expect(restored).toContain('G4q.{conf=0.95}');
+    expect(fromReading(parseStaffText(restored))).toBe(true);
+    expect(fromReading(parseStaffText(fixture('evening-song.staff.txt')))).toBe(false);
+    expect(fromReading(parseStaffText(fixture('old-hundredth.staff.txt')))).toBe(false);
   });
 
   it('stays quiet for correct songs', () => {
