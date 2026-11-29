@@ -16,7 +16,7 @@ export function FlagsPanel({ flags }: { flags: Flag[] }) {
       {shown.length === 0 && <p className="ok">✅ No problems found{infoCount ? ' (see notes below)' : ''}.</p>}
       <ul>
         {shown.map((f, i) => (
-          <li key={i} className={`flag flag-${f.level}`}>
+          <li key={i} className={`flag flag-${f.level}${f.code === 'unreliable-reading' ? ' flag-headline' : ''}`}>
             <span aria-hidden>{ICON[f.level]}</span> {f.message}
           </li>
         ))}

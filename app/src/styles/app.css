@@ -94,6 +94,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .flags ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
 .flag { padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
 .flag-error { color: var(--error); }
+.flag-headline { background: #fde7e5; border: 1px solid var(--error); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-weight: 600; }
 .flag-warning { color: var(--warning); }
 .flag-info { color: var(--muted); }
 .ok { color: var(--accent); margin: 0; }
